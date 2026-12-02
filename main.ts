@@ -39,8 +39,20 @@ function checkRecipe(text: string): string[] {
       failures.push(`missing "1 lb (454g)" amount for ${ingredient}`);
     }
   }
+  // Exactly five weighed amounts: one per ingredient, no more, no fewer.
+  const weighedCount = (text.match(/1 lb \(454g\)/g) ?? []).length;
+  if (weighedCount !== 5) {
+    failures.push(`expected exactly 5 "1 lb (454g)" amounts, found ${weighedCount}`);
+  }
   if (!/very ripe bananas/i.test(text)) {
     failures.push("bananas must be described as very ripe");
+  }
+
+  // Sections must appear in order: method, then variations, then tips.
+  const variationsAt = text.search(/Variations:/i);
+  const tipsAt = text.search(/Tips:/i);
+  if (variationsAt === -1 || tipsAt === -1 || variationsAt > tipsAt) {
+    failures.push("sections out of order: Variations must come before Tips");
   }
 
   // Mixing and baking steps with times and temperatures.
@@ -71,6 +83,21 @@ function checkRecipe(text: string): string[] {
   ] as const;
   for (const [pattern, label] of tips) {
     if (!pattern.test(text)) failures.push(`missing ${label}`);
+  }
+
+  // Exactly two numbered variations and three numbered tips: count the
+  // "(1)"/"(2)"/"(3)" markers inside each section, not just the keywords.
+  if (variationsAt !== -1 && tipsAt !== -1) {
+    const variationsSection = text.slice(variationsAt, tipsAt);
+    const variationNumbers = (variationsSection.match(/\(\d\)/g) ?? []).length;
+    if (variationNumbers !== 2) {
+      failures.push(`expected exactly 2 numbered variations, found ${variationNumbers}`);
+    }
+    const tipsSection = text.slice(tipsAt);
+    const tipNumbers = (tipsSection.match(/\(\d\)/g) ?? []).length;
+    if (tipNumbers !== 3) {
+      failures.push(`expected exactly 3 numbered tips, found ${tipNumbers}`);
+    }
   }
 
   return failures;
